@@ -4,7 +4,6 @@ import { Card } from "../components/ui/Card";
 import { Heatmap } from "../components/dashboard/Heatmap";
 import { InsightCard } from "../components/dashboard/InsightCard";
 import { XPBar } from "../components/dashboard/XPBar";
-import { ProductivityGarden } from "../../components/dashboard/ProductivityGarden";
 import { getGreeting, getSarcasticThought } from "../utils/helpers";
 import { ICONS } from "../utils/constants";
 import { useAuthContext } from "../context/AuthContext";
@@ -24,10 +23,9 @@ interface DashboardProps {
 const TABS = [
   { id: "overview",    label: "Overview" },
   { id: "consistency", label: "Consistency" },
-  { id: "garden",      label: "Garden 🌿" },
 ];
 
-const SECTIONS = ["overview", "consistency", "garden"];
+const SECTIONS = ["overview", "consistency"];
 
 export function Dashboard({ C }: DashboardProps) {
   const { user } = useAuthContext();
@@ -114,14 +112,6 @@ export function Dashboard({ C }: DashboardProps) {
           </Card>
         </div>
 
-        {/* Productivity Garden */}
-        <div id="dash-garden" style={{ marginBottom: 32 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
-            <div style={{ width: 3, height: 16, borderRadius: 999, background: C.green }} />
-            <span style={{ fontSize: 13, fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "0.06em" }}>Productivity Garden</span>
-          </div>
-          <ProductivityGarden C={C} streak={streak} />
-        </div>
       </div>
     </div>
   );
