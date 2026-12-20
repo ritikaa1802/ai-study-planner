@@ -10,8 +10,36 @@ const transporter = nodemailer.createTransport({
   },
 });
 
-export async function sendPasswordResetEmail(toEmail: string, resetToken: string) {
-  const resetUrl = `${process.env.FRONTEND_URL ?? "http://localhost:5173"}/reset-password?token=${resetToken}`;
+export function resolveAppBaseUrl(headers?: Record<string, string | string[] | undefined>): string {
+  const configured = process.env.FRONTEND_URL?.trim().replace(/\/+$/, "");
+  const isDev = process.env.NODE_ENV !== "production";
+
+  if (isDev && headers) {
+    const rawOrigin = headers.origin;
+    const origin = Array.isArray(rawOrigin) ? rawOrigin[0] : rawOrigin;
+    if (origin && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) {
+      return origin.replace(/\/+$/, "");
+    }
+  }
+
+  if (configured && !(isDev && /^https?:\/\/(localhost|127\.0\.0\.1):5173$/i.test(configured))) {
+    return configured;
+  }
+
+  if (process.env.VERCEL_URL) {
+    return `https://${process.env.VERCEL_URL.trim().replace(/\/+$/, "")}`;
+  }
+
+  return "http://localhost:3000";
+}
+
+export async function sendPasswordResetEmail(
+  toEmail: string,
+  resetToken: string,
+  resetUrlOverride?: string
+) {
+  const baseUrl = resolveAppBaseUrl();
+  const resetUrl = resetUrlOverride || `${baseUrl}/reset-password?token=${resetToken}`;
 
   const mailOptions = {
     from: process.env.EMAIL_FROM || `"StudyFlow" <${process.env.EMAIL_USER}>`,

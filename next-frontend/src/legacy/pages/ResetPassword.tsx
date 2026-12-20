@@ -68,7 +68,7 @@ export function ResetPasswordPage() {
                     <div style={{ fontSize: 48, marginBottom: 16 }}>✅</div>
                     <h2 style={{ fontSize: 22, fontWeight: 800, color: "#1e2235", margin: "0 0 8px" }}>Password reset!</h2>
                     <p style={{ color: "#9298b0", fontSize: 14 }}>Your password has been updated. You can now sign in.</p>
-                    <button onClick={() => window.location.href = "/"} style={{ ...btn, marginTop: 20 }}>
+                    <button onClick={() => window.location.href = "/login"} style={{ ...btn, marginTop: 20 }}>
                         Go to Sign In
                     </button>
                 </div>

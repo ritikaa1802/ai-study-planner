@@ -4,7 +4,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
 import { generateAccessToken, generateRefreshToken } from "../utils/generateToken";
-import { sendPasswordResetEmail } from "../utils/email";
+import { resolveAppBaseUrl, sendPasswordResetEmail } from "../utils/email";
 import { json, type ServerContext } from "../shared/http";
 
 export const register = async (ctx: ServerContext) => {
@@ -167,12 +167,14 @@ export const forgotPassword = async (ctx: ServerContext) => {
   try {
     const { email } = ctx.body ?? {};
 
-    if (typeof email !== "string" || !email.trim() || !email.includes("@")) {
+    const normalizedEmail = typeof email === "string" ? email.trim() : "";
+
+    if (!normalizedEmail || !normalizedEmail.includes("@")) {
       return json(400, { error: "Valid email is required" });
     }
 
     const user = await prisma.user.findUnique({
-      where: { email },
+      where: { email: normalizedEmail },
       select: { id: true },
     });
 
@@ -191,10 +193,19 @@ export const forgotPassword = async (ctx: ServerContext) => {
       },
     });
 
-    await sendPasswordResetEmail(email, resetToken);
-
     const isDev = process.env.NODE_ENV !== "production";
-    const resetUrl = `${process.env.FRONTEND_URL ?? "http://localhost:5173"}/reset-password?token=${resetToken}`;
+    const baseUrl = resolveAppBaseUrl(ctx.headers);
+    const resetUrl = `${baseUrl}/reset-password?token=${resetToken}`;
+
+    try {
+      await sendPasswordResetEmail(normalizedEmail, resetToken, resetUrl);
+    } catch (emailError) {
+      const errObj = emailError as { name?: string; code?: string } | null;
+      console.error("PASSWORD RESET EMAIL ERROR:", {
+        name: errObj?.name ?? "UnknownError",
+        ...(errObj?.code ? { code: errObj.code } : {}),
+      });
+    }
 
     return json(200, {
       message: "If that email is registered, a reset link has been sent.",

@@ -435,29 +435,35 @@ function ForgotPassword({ onSwitch }: { onSwitch: (v: View) => void }) {
   const [devResetUrl, setDevResetUrl] = useState("");
 
   const submit = async () => {
-    if (!email.includes("@")) { setError("Enter a valid email address"); return; }
+    if (loading) return;
+    setError("");
+    if (!email.trim() || !email.includes("@")) { setError("Enter a valid email address"); return; }
+    setLoading(true);
     try {
       const res = await apiFetch("/api/auth/forgot-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email: email.trim() }),
         skipAuthRedirect: true,
       });
 
-      const data = await res.json();
+      let data: any = {};
+      try {
+        data = await res.json();
+      } catch {
+        data = {};
+      }
 
       if (!res.ok) {
-        setError(data.error || "Failed to send reset email");
-        setLoading(false);
+        setError(data.error || data.message || "Failed to send reset email");
         return;
       }
 
       setDevResetUrl(typeof data.resetUrl === "string" ? data.resetUrl : "");
-      setLoading(false);
       setSent(true);
-    } catch (err: any) {
-      console.error(err);
-      setError(`Server error: ${err.message || 'Network error'}`);
+    } catch {
+      setError("Network error. Please try again.");
+    } finally {
       setLoading(false);
     }
   };
