@@ -1,5 +1,5 @@
 import { Theme } from "../types";
-import { NotedownSection } from "../components/ai-planner/NotedownSection";
+import { NotedownSection } from "../components/notedown/NotedownSection";
 
 interface NotedownProps {
     C: Theme;

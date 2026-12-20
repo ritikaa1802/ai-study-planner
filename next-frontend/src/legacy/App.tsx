@@ -12,7 +12,6 @@ import { Insights } from "./pages/Insights";
 import { Resources, StudyCircle, Settings } from "./pages/Settings";
 import { AuthPage } from "./pages/Login";
 import { ResetPasswordPage } from "./pages/ResetPassword";
-import { AIPlanner } from "./pages/AIPlanner";
 import { Notedown } from "./pages/Notedown";
 
 const PAGE_TO_PATH: Record<PageKey, string> = {
@@ -21,7 +20,6 @@ const PAGE_TO_PATH: Record<PageKey, string> = {
   "Calendar": "/calendar",
   "Focus Mode": "/pomodoro",
   "Analytics": "/analytics",
-  "AI Planner": "/ai-planner",
   "Resources": "/resources",
   "Study Circle": "/study-circle",
   "Notedown": "/notedown",
@@ -35,7 +33,6 @@ const PATH_TO_PAGE: Record<string, PageKey> = {
   "/calendar": "Calendar",
   "/pomodoro": "Focus Mode",
   "/analytics": "Analytics",
-  "/ai-planner": "AI Planner",
   "/resources": "Resources",
   "/study-circle": "Study Circle",
   "/notedown": "Notedown",
@@ -104,7 +101,6 @@ export default function App() {
       case "Calendar": return <Calendar C={C} />;
       case "Focus Mode": return <Focus C={C} />;
       case "Analytics": return <Insights C={C} onNavigateToPomodoro={() => navigateToPage("Focus Mode")} />;
-      case "AI Planner": return <AIPlanner C={C} dark={dark} />;
       case "Resources": return <Resources C={C} />;
       case "Study Circle": return <StudyCircle C={C} />;
       case "Notedown": return <Notedown C={C} dark={dark} />;

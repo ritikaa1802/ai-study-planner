@@ -93,7 +93,6 @@ export type PageKey =
   | "Calendar"
   | "Focus Mode"
   | "Analytics"
-  | "AI Planner"
   | "Resources"
   | "Study Circle"
   | "Notedown"
