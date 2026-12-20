@@ -1,6 +1,7 @@
 export const runtime = "nodejs";
 import { NextRequest, NextResponse } from "next/server";
 import { authController } from "@/server";
+import { safeErrorResponse } from "../../_lib/security";
 
 export async function POST(req: NextRequest) {
   try {
@@ -11,7 +12,10 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json(result.body, { status: result.status });
-  } catch (error: any) {
-    return NextResponse.json({ error: error?.message ?? "Internal server error" }, { status: 500 });
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+    }
+    return safeErrorResponse("POST /api/auth/reset-password", error, 500, "Unable to reset password right now. Please try again.");
   }
 }

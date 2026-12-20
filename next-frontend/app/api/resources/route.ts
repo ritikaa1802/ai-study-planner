@@ -5,9 +5,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { resourceController } from "@/server";
 import { requireUserId } from "../_lib/auth";
-
-const MAX_FILE_SIZE_BYTES = 100 * 1024 * 1024;
-const sanitizeFilename = (name: string) => name.replace(/[^a-zA-Z0-9._-]/g, "-");
+import { safeErrorResponse, validateResourceFile } from "../_lib/security";
 
 export async function GET(req: NextRequest) {
   try {
@@ -22,8 +20,8 @@ export async function GET(req: NextRequest) {
     });
 
     return NextResponse.json(result.body, { status: result.status });
-  } catch (error: any) {
-    return NextResponse.json({ error: error?.message ?? "Internal server error" }, { status: 500 });
+  } catch (error) {
+    return safeErrorResponse("GET /api/resources", error);
   }
 }
 
@@ -50,17 +48,22 @@ export async function POST(req: NextRequest) {
 
       const file = formData.get("file");
       if (file instanceof File) {
-        if (file.size > MAX_FILE_SIZE_BYTES) {
-          return NextResponse.json({ error: "File too large. Maximum size is 100MB." }, { status: 400 });
+        const validation = await validateResourceFile(file);
+        if (!validation.ok) {
+          return NextResponse.json({ error: validation.error }, { status: validation.status });
         }
 
-        const ext = path.extname(file.name || "") || ".bin";
-        const filename = `${Date.now()}-${randomUUID()}-${sanitizeFilename(path.basename(file.name || "resource", ext))}${ext}`;
-        const uploadsDir = path.join(process.cwd(), "public", "uploads");
+        const filename = `${Date.now()}-${randomUUID()}-${validation.safeBaseName}${validation.ext}`;
+        const uploadsDir = path.resolve(process.cwd(), "public", "uploads");
+        const targetPath = path.resolve(uploadsDir, filename);
+
+        if (!targetPath.startsWith(`${uploadsDir}${path.sep}`)) {
+          return NextResponse.json({ error: "Invalid file path." }, { status: 400 });
+        }
 
         await mkdir(uploadsDir, { recursive: true });
-        await writeFile(path.join(uploadsDir, filename), Buffer.from(await file.arrayBuffer()));
-        fileInfo = { filename, mimetype: file.type };
+        await writeFile(targetPath, validation.buffer);
+        fileInfo = { filename, mimetype: validation.mimeType };
       }
     } else {
       // Handle application/json
@@ -84,7 +87,7 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json(result.body, { status: result.status });
-  } catch (error: any) {
-    return NextResponse.json({ error: error?.message ?? "Internal server error" }, { status: 500 });
+  } catch (error) {
+    return safeErrorResponse("POST /api/resources", error);
   }
 }

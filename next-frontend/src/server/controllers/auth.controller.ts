@@ -43,20 +43,11 @@ export const register = async (ctx: ServerContext) => {
 
     return json(201, { message: "User created", user: { id: user.id, email: user.email, name: user.name } });
   } catch (error) {
-    console.error("REGISTER ERROR:", error);
+    const errObj = error as { name?: string; code?: string } | null;
+    console.error("REGISTER ERROR:", { name: errObj?.name ?? "UnknownError", ...(errObj?.code ? { code: errObj.code } : {}) });
 
-    if (error instanceof Prisma.PrismaClientInitializationError) {
-      return json(500, { error: "Database connection failed. Check DATABASE_URL and DB network access." });
-    }
-
-    if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      if (error.code === "P2002") {
-        return json(400, { error: "Email is already registered" });
-      }
-
-      if (error.code === "P2021") {
-        return json(500, { error: "Database schema is missing in production. Run Prisma migration deploy." });
-      }
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return json(400, { error: "Email is already registered" });
     }
 
     return json(500, { error: "Server error during registration" });
@@ -106,7 +97,7 @@ export const login = async (ctx: ServerContext) => {
     // Verify JWT_SECRET is loaded
     if (!process.env.JWT_SECRET) {
       console.error("CRITICAL: JWT_SECRET environment variable is not set!");
-      return json(500, { error: "Server configuration error - JWT_SECRET not found" });
+      return json(500, { error: "Server configuration error" });
     }
 
     const accessToken = generateAccessToken(user.id);
@@ -119,14 +110,16 @@ export const login = async (ctx: ServerContext) => {
         data: { refreshToken },
       });
     } catch (tokenError) {
-      console.error("REFRESH TOKEN ERROR:", tokenError);
+      const errObj = tokenError as { name?: string; code?: string } | null;
+      console.error("REFRESH TOKEN ERROR:", { name: errObj?.name ?? "UnknownError", ...(errObj?.code ? { code: errObj.code } : {}) });
     }
 
     // Verify token can be decoded immediately
     try {
       jwt.verify(accessToken, process.env.JWT_SECRET);
     } catch (verifyError) {
-      console.error("Token verification failed immediately after generation:", verifyError);
+      const errObj = verifyError as { name?: string } | null;
+      console.error("Token verification failed immediately after generation:", { name: errObj?.name ?? "UnknownError" });
       return json(500, { error: "Token generation error" });
     }
 
@@ -135,7 +128,8 @@ export const login = async (ctx: ServerContext) => {
       ...(refreshToken ? { refreshToken } : {}),
     });
   } catch (error) {
-    console.error("LOGIN ERROR:", error);
+    const errObj = error as { name?: string; code?: string } | null;
+    console.error("LOGIN ERROR:", { name: errObj?.name ?? "UnknownError", ...(errObj?.code ? { code: errObj.code } : {}) });
     return json(500, { error: "Server error during login" });
   }
 };
@@ -173,7 +167,7 @@ export const forgotPassword = async (ctx: ServerContext) => {
   try {
     const { email } = ctx.body ?? {};
 
-    if (!email || !email.includes("@")) {
+    if (typeof email !== "string" || !email.trim() || !email.includes("@")) {
       return json(400, { error: "Valid email is required" });
     }
 
@@ -207,40 +201,51 @@ export const forgotPassword = async (ctx: ServerContext) => {
       ...(isDev ? { resetUrl } : {}),
     });
   } catch (error) {
-    console.error("FORGOT PASSWORD ERROR:", error);
+    const errObj = error as { name?: string; code?: string } | null;
+    console.error("FORGOT PASSWORD ERROR:", { name: errObj?.name ?? "UnknownError", ...(errObj?.code ? { code: errObj.code } : {}) });
     return json(500, { error: "Failed to process request" });
   }
 };
 
 export const resetPassword = async (ctx: ServerContext) => {
-  const { token, newPassword } = ctx.body ?? {};
+  try {
+    const { token, newPassword } = (ctx.body ?? {}) as { token?: unknown; newPassword?: unknown };
 
-  const hashedToken = crypto.createHash("sha256").update(token).digest("hex");
+    if (typeof token !== "string" || !token.trim() || typeof newPassword !== "string" || newPassword.length < 8) {
+      return json(400, { message: "Valid token and new password (min 8 chars) are required" });
+    }
 
-  const user = await prisma.user.findFirst({
-    where: {
-      passwordResetToken: hashedToken,
-      passwordResetExpires: { gt: new Date() },
-    },
-    select: { id: true },
-  });
+    const hashedToken = crypto.createHash("sha256").update(token).digest("hex");
 
-  if (!user) {
-    return json(400, { message: "Invalid or expired token" });
+    const user = await prisma.user.findFirst({
+      where: {
+        passwordResetToken: hashedToken,
+        passwordResetExpires: { gt: new Date() },
+      },
+      select: { id: true },
+    });
+
+    if (!user) {
+      return json(400, { message: "Invalid or expired token" });
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        password: hashedPassword,
+        passwordResetToken: null,
+        passwordResetExpires: null,
+      },
+    });
+
+    return json(200, { message: "Password reset successful" });
+  } catch (error) {
+    const errObj = error as { name?: string; code?: string } | null;
+    console.error("RESET PASSWORD ERROR:", { name: errObj?.name ?? "UnknownError", ...(errObj?.code ? { code: errObj.code } : {}) });
+    return json(500, { message: "Failed to reset password" });
   }
-
-  const hashedPassword = await bcrypt.hash(newPassword, 10);
-
-  await prisma.user.update({
-    where: { id: user.id },
-    data: {
-      password: hashedPassword,
-      passwordResetToken: null,
-      passwordResetExpires: null,
-    },
-  });
-
-  return json(200, { message: "Password reset successful" });
 };
 
 export const changePassword = async (ctx: ServerContext) => {
@@ -296,7 +301,8 @@ export const changePassword = async (ctx: ServerContext) => {
 
     return json(200, { message: "Password changed successfully" });
   } catch (error) {
-    console.error(error);
+    const errObj = error as { name?: string; code?: string } | null;
+    console.error("CHANGE PASSWORD ERROR:", { name: errObj?.name ?? "UnknownError", ...(errObj?.code ? { code: errObj.code } : {}) });
     return json(500, { error: "Failed to change password" });
   }
 };

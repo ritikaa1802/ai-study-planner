@@ -31,19 +31,17 @@ export function requireUserId(req: NextRequest): AuthResult {
 
     return { ok: true, userId: decoded.userId };
   } catch (error) {
-    const errorMessage = error instanceof jwt.TokenExpiredError 
+    const reason = error instanceof jwt.TokenExpiredError
       ? "Token expired"
-      : error instanceof jwt.JsonWebTokenError 
-      ? "Invalid token format"
-      : error instanceof Error 
-      ? error.message 
-      : "Invalid token";
-    
-    console.error("[Auth Error]", errorMessage, "Token:", req.headers.get("authorization")?.substring(0, 50));
-    
+      : error instanceof jwt.JsonWebTokenError
+      ? "Invalid token"
+      : "Authentication failed";
+
+    console.error("[Auth Error]", { reason });
+
     return {
       ok: false,
-      response: NextResponse.json({ message: "Invalid token", reason: errorMessage }, { status: 401 }),
+      response: NextResponse.json({ message: reason }, { status: 401 }),
     };
   }
 }
