@@ -248,6 +248,7 @@ export const resetPassword = async (ctx: ServerContext) => {
         password: hashedPassword,
         passwordResetToken: null,
         passwordResetExpires: null,
+        refreshToken: null,
       },
     });
 
